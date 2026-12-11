@@ -1,0 +1,3 @@
+# Recovery only: the decrypt helpers run in the vold domain, which has no
+# rules for the Marvell TEE device. Make it permissive inside TWRP.
+permissive vold;

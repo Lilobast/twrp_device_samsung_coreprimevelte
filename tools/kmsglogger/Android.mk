@@ -1,0 +1,9 @@
+LOCAL_PATH := $(call my-dir)
+include $(CLEAR_VARS)
+LOCAL_MODULE := kmsglogger
+LOCAL_SRC_FILES := kmsglogger.c
+LOCAL_FORCE_STATIC_EXECUTABLE := true
+LOCAL_STATIC_LIBRARIES := libc
+LOCAL_MODULE_PATH := $(PRODUCT_OUT)/diag
+LOCAL_MODULE_TAGS := optional
+include $(BUILD_EXECUTABLE)
