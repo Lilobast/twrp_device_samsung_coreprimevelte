@@ -1,3 +1,10 @@
+on early-init
+    # The kernel panics on hung tasks (BOOTPARAM_HUNG_TASK_PANIC) and the TEE
+    # threads (tzdd, tee-cb, teec_sstd_ca) wait in D state forever: Android's
+    # init.rc turns the detector off, TWRP's doesn't (silent reset ~240 s
+    # after boot)
+    write /proc/sys/kernel/hung_task_timeout_secs 0
+
 on init
     # Short partition path used by both fstabs (Android creates the same link)
     symlink /dev/block/platform/soc.2/d4200000.axi/d4281000.sdh/by-name /dev/block/platform/soc.2/by-name
