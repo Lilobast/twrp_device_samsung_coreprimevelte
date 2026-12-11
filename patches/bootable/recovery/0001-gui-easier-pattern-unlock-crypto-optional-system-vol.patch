@@ -1,0 +1,156 @@
+From 7673e0b51cd936ca5fd3248e32fcdbaa7def37dd Mon Sep 17 00:00:00 2001
+From: builder <builder@localhost>
+Date: Fri, 11 Dec 2026 03:47:26 +0100
+Subject: [PATCH] gui: easier pattern unlock; crypto: optional system-vold-only
+ FDE decrypt
+
+patternpassword:
+- the GUI sends one drag notice per frame, so on slow devices a swipe
+  jumped over dots: hit-test points along the whole segment
+- hit circle is at least a third of the dot spacing (themes scaled to
+  480 px wide drew 7 px dots with a 21 px hit circle)
+- tracking starts anywhere in the widget, the first dot is the first
+  one reached; a swipe that crosses no dot is not submitted
+
+TW_CRYPTO_SYSTEM_VOLD_ONLY := true skips TWRP's own cryptfs attempt (and
+its 30 s timeout) on devices whose keymaster only system vold can use.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I1ed93b38f5adce796c5d2abef0bbfbe07626a63a
+---
+ Android.mk              |  3 +++
+ gui/patternpassword.cpp | 49 ++++++++++++++++++++++++++++-------------
+ partitionmanager.cpp    |  2 ++
+ 3 files changed, 39 insertions(+), 15 deletions(-)
+
+diff --git a/Android.mk b/Android.mk
+index aedb3f9..da6d25e 100755
+--- a/Android.mk
++++ b/Android.mk
+@@ -362,6 +362,9 @@ ifeq ($(TW_INCLUDE_CRYPTO), true)
+ 			TW_INCLUDE_LIBRESETPROP := true
+ 		endif
+         LOCAL_CFLAGS += -DTW_CRYPTO_USE_SYSTEM_VOLD
++        ifeq ($(TW_CRYPTO_SYSTEM_VOLD_ONLY),true)
++            LOCAL_CFLAGS += -DTW_CRYPTO_SYSTEM_VOLD_ONLY
++        endif
+         LOCAL_STATIC_LIBRARIES += libvolddecrypt
+     endif
+     endif
+diff --git a/gui/patternpassword.cpp b/gui/patternpassword.cpp
+index a75ed15..5a7c0f9 100755
+--- a/gui/patternpassword.cpp
++++ b/gui/patternpassword.cpp
+@@ -1,3 +1,4 @@
++#include <algorithm>
+ /*
+ 	Copyright 2017 TeamWin
+ 	This file is part of TWRP/TeamWin Recovery Project.
+@@ -264,8 +265,13 @@ static bool IsInCircle(int x, int y, int ox, int oy, int r)
+ 
+ int GUIPatternPassword::InDot(int x, int y)
+ {
++	// Hit area: 3x the dot radius, but at least a third of the dot spacing.
++	// Themes scaled down to small screens draw tiny dots (7 px on 480x800),
++	// which made the 3x radius alone almost impossible to hit.
++	const int step = (mRenderW - mDotRadius*2) / (mGridSize - 1);
++	const int hit_r = std::max(mDotRadius*3, step/3);
+ 	for (size_t i = 0; i < mGridSize * mGridSize; ++i) {
+-		if (IsInCircle(x, y, mDots[i].x + mDotRadius, mDots[i].y + mDotRadius, mDotRadius*3))
++		if (IsInCircle(x, y, mDots[i].x + mDotRadius, mDots[i].y + mDotRadius, hit_r))
+ 			return i;
+ 	}
+ 	return -1;
+@@ -363,17 +369,21 @@ int GUIPatternPassword::NotifyTouch(TOUCH_STATE state, int x, int y)
+ 	{
+ 		case TOUCH_START:
+ 		{
+-			const int dot_idx = InDot(x, y);
+-			if (dot_idx == -1)
+-				break;
+-
++			// Start tracking anywhere in the widget, like Android: the first dot
++			// is the first one the finger reaches, so the initial touch doesn't
++			// have to land inside a dot's (small) hit circle.
+ 			mTrackingTouch = true;
+ 			ResetActiveDots();
+-			ConnectDot(dot_idx);
++
++			const int dot_idx = InDot(x, y);
++			if (dot_idx != -1)
++			{
++				ConnectDot(dot_idx);
+ 
+ #ifndef TW_NO_HAPTICS
+-			DataManager::Vibrate("tw_button_vibrate");
++				DataManager::Vibrate("tw_button_vibrate");
+ #endif
++			}
+ 
+ 			mCurLineX = x;
+ 			mCurLineY = y;
+@@ -385,16 +395,23 @@ int GUIPatternPassword::NotifyTouch(TOUCH_STATE state, int x, int y)
+ 			if (!mTrackingTouch)
+ 				break;
+ 
+-			const int dot_idx = InDot(x, y);
+-			if (dot_idx != -1 && !DotUsed(dot_idx))
+-			{
+-				ConnectIntermediateDots(dot_idx);
+-				ConnectDot(dot_idx);
++			// The GUI sends one drag notice per frame (a few per second on slow
++			// devices), so a swipe can jump over a dot between two notices:
++			// test points every few pixels along the whole segment.
++			const int dx = x - mCurLineX;
++			const int dy = y - mCurLineY;
++			const int steps = std::max(1, std::max(abs(dx), abs(dy)) / 4);
++			for (int s = 1; s <= steps; ++s) {
++				const int dot_idx = InDot(mCurLineX + dx * s / steps, mCurLineY + dy * s / steps);
++				if (dot_idx != -1 && !DotUsed(dot_idx))
++				{
++					ConnectIntermediateDots(dot_idx);
++					ConnectDot(dot_idx);
+ 
+ #ifndef TW_NO_HAPTICS
+-				DataManager::Vibrate("tw_button_vibrate");
++					DataManager::Vibrate("tw_button_vibrate");
+ #endif
+-
++				}
+ 			}
+ 
+ 			mCurLineX = x;
+@@ -409,7 +426,9 @@ int GUIPatternPassword::NotifyTouch(TOUCH_STATE state, int x, int y)
+ 
+ 			mNeedRender = true;
+ 			mTrackingTouch = false;
+-			PatternDrawn();
++			// A swipe that crossed no dot is not an attempt
++			if (mConnectedDotsLen > 0)
++				PatternDrawn();
+ 			ResetActiveDots();
+ 			break;
+ 		}
+diff --git a/partitionmanager.cpp b/partitionmanager.cpp
+index e58e8ff..63722ec 100755
+--- a/partitionmanager.cpp
++++ b/partitionmanager.cpp
+@@ -1893,6 +1893,7 @@ int TWPartitionManager::Decrypt_Device(string Password, int user_id) {
+ 	}
+ 
+ 	int pwret = -1;
++#ifndef TW_CRYPTO_SYSTEM_VOLD_ONLY
+ 	pid_t pid = fork();
+ 	if (pid < 0) {
+ 		LOGERR("fork failed\n");
+@@ -1912,6 +1913,7 @@ int TWPartitionManager::Decrypt_Device(string Password, int user_id) {
+ 			pwret = WEXITSTATUS(status) ? -1 : 0;
+ 	}
+ 
++#endif // TW_CRYPTO_SYSTEM_VOLD_ONLY
+ #ifdef TW_CRYPTO_USE_SYSTEM_VOLD
+ 	if (pwret != 0) {
+ 		pwret = vold_decrypt(Password);
+-- 
+2.17.1
+
