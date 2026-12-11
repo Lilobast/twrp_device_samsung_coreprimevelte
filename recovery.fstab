@@ -8,7 +8,6 @@
 /preload       ext4    /dev/block/platform/soc.2/by-name/HIDDEN       flags=display="Preload"
 /efs           emmc    /dev/block/platform/soc.2/by-name/EFS          flags=display="EFS";backup=1
 /sstd          emmc    /dev/block/platform/soc.2/by-name/SSTD         flags=display="SSTD";backup=1
-/teesst        ext4    /dev/block/platform/soc.2/by-name/SSTD         flags=display="TEE storage";mounttodecrypt
 /nvm           ext4    /dev/block/platform/soc.2/by-name/NVM          flags=display="NVM"
 /radio         emmc    /dev/block/platform/soc.2/by-name/MODEM        flags=display="Modem";backup=1
 /misc          emmc    /dev/block/platform/soc.2/by-name/OTA

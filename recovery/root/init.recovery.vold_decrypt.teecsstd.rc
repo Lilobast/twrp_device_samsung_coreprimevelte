@@ -1,6 +1,0 @@
-service sys_teecsstd /sbin/teec_sstd_ca /teesst
-    user root
-    group root
-    disabled
-    oneshot
-    seclabel u:r:recovery:s0

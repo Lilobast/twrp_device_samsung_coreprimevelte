@@ -61,8 +61,9 @@ TARGET_RECOVERY_QCOM_RTC_FIX := false
 # Decryption (Android 9 FDE): run the phone's own vold, keymaster 3.0 HAL and the
 # Marvell TEE storage daemon from /system, with the SSTD partition mounted
 TW_INCLUDE_CRYPTO := true
-TW_CRYPTO_USE_SYSTEM_VOLD := servicemanager hwservicemanager keymaster-3-0 teecsstd
-TW_CRYPTO_SYSTEM_VOLD_MOUNT := teesst
+TW_CRYPTO_USE_SYSTEM_VOLD := servicemanager hwservicemanager keymaster-3-0
+# TWRP's own FDE code can't use the Marvell keymaster: go straight to system vold
+TW_CRYPTO_SYSTEM_VOLD_ONLY := true
 
 PLATFORM_SECURITY_PATCH := 2099-12-31
 

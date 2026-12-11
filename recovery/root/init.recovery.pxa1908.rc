@@ -16,3 +16,14 @@ on fs
     write /sys/class/android_usb/android0/idVendor 04e8
     write /sys/class/android_usb/android0/idProduct 6860
     mkdir /teesst 0700 system system
+    mount ext4 /dev/block/platform/soc.2/d4200000.axi/d4281000.sdh/by-name/SSTD /teesst nosuid nodev noatime
+    start teecsstd
+
+# TEE secure storage daemon, needed by the keymaster for decryption. Started
+# once and never stopped: when killed it hangs in the TEE driver and blocks
+# every later keymaster call until a reboot.
+service teecsstd /sbin/teec_sstd_ca /teesst
+    user root
+    group root
+    disabled
+    seclabel u:r:recovery:s0
