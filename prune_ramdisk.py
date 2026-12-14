@@ -51,8 +51,12 @@ files = [os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root)
 files = [f for f in files if f not in gone and not os.path.islink(os.path.join(root, f))]
 elfs = [f for f in files if is_elf(os.path.join(root, f))]
 libs = {os.path.basename(f): f for f in elfs if f.endswith('.so')}
-# Libraries loaded with dlopen rather than linked: keep explicitly
-DLOPEN = {'libc.so', 'libm.so', 'libdl.so', 'liblog.so'}
+# Libraries loaded with dlopen rather than linked: keep explicitly.
+# libc loads libnetd_client.so in every process; without a copy in /sbin it comes from
+# /system/lib once /system is mounted, and then nothing can unmount /system (umount
+# itself maps it). ROM installs then write the image under a live mount and lose
+# what addon.d restores.
+DLOPEN = {'libc.so', 'libm.so', 'libdl.so', 'liblog.so', 'libnetd_client.so'}
 used, todo = set(DLOPEN), [f for f in elfs if not f.endswith('.so')]
 seen = set()
 while todo:
