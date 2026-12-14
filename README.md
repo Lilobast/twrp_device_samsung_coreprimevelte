@@ -16,7 +16,8 @@ repo init -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_omn
 repo sync
 git clone <this repo> device/samsung/coreprimevelte
 
-# TWRP source fix: pattern unlock on slow devices, vold-only FDE decryption
+# TWRP source fixes: pattern unlock on slow devices, vold-only FDE decryption,
+# Android's factory reset formats /data (removes the encryption, like stock)
 git -C bootable/recovery am ../../device/samsung/coreprimevelte/patches/bootable/recovery/*.patch
 
 # TEE blobs (not in this repo), from the LineageOS 16.0 trees:
