@@ -24,7 +24,7 @@ on fs
     write /sys/class/android_usb/android0/idProduct 6860
     mkdir /teesst 0700 system system
     mount ext4 /dev/block/platform/soc.2/d4200000.axi/d4281000.sdh/by-name/SSTD /teesst nosuid nodev noatime
-    start teecsstd
+    start teecsstd_delay
 
 # TEE secure storage daemon, needed by the keymaster for decryption. Started
 # once and never stopped: when killed it hangs in the TEE driver and blocks
@@ -32,5 +32,17 @@ on fs
 service teecsstd /sbin/teec_sstd_ca /teesst
     user root
     group root
+    disabled
+    seclabel u:r:recovery:s0
+
+# Started 15 s after boot: in the first seconds of a COLD boot (power off, then
+# Volume Up + Home + Power) teec_sstd_ca's first TEE calls reset the whole SoC
+# without any log (lines on the boot logo, then a reboot into Android). After a
+# warm reboot ("adb reboot recovery") the TEE is ready at once. Only the
+# keymaster needs the daemon, for decryption.
+service teecsstd_delay /sbin/sh -c "sleep 15; setprop ctl.start teecsstd"
+    user root
+    group root
+    oneshot
     disabled
     seclabel u:r:recovery:s0

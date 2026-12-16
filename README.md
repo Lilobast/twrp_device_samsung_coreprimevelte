@@ -50,9 +50,15 @@ partition (Odin as a tar, or `dd` from a running recovery).
   it hangs in the TEE driver and blocks every later keymaster call.
   TWRP's own FDE code can't use the Marvell keymaster and is skipped
   (`TW_CRYPTO_SYSTEM_VOLD_ONLY`, added by the patch).
+- **Cold boot.** The TEE daemon is started 15 s after boot: started in the first
+  seconds of a cold boot (power off, then Volume Up + Home + Power) it resets
+  the phone without a log. A PIN entered in those 15 s may need a second try.
 - `prebuilt/kernel` and `prebuilt/dt.img` come from the LineageOS 16.0 build
   for this phone (kernel source: android_kernel_samsung_coreprimevelte in the same
   GitHub account).
+- The build writes the build machine's host name into `ro.build.host`
+  (prop.default) and the kernel banner; the released image was built with the
+  host name `localhost`.
 - `tools/kmsglogger` is a debugging aid (an init wrapper that saves the
   kernel log to the end of the recovery partition); it is not part of
   normal builds.
